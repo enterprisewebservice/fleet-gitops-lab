@@ -95,6 +95,15 @@ salamander (hub)                                  ▼
 
 ## Things to know
 
+- **A generator and ManifestWork do different jobs.** The generator in an ApplicationSet
+  writes the list: one Application object per cluster. It never touches a cluster. Somebody
+  then has to act on each Application. Push: the hub's OpenShift GitOps logs in to the
+  cluster and applies the resources. Pull: ManifestWork carries the Application to the
+  cluster and that cluster's own OpenShift GitOps applies it. Red Hat's guide for ACM 2.16
+  uses the same ApplicationSet, with a placement in the generator, for both; push is the
+  default and the pull label and annotations in the template switch to pull. The evening's
+  mistake shows the split: the generator had written `ocp1-fleet-hello`, the pull label was
+  missing, and so the hub applied it itself.
 - **The hub's own copy lags.** In the central OpenShift GitOps the Application for a managed
   cluster first shows sync Unknown and health Unknown: the annotation
   `argocd.argoproj.io/skip-reconcile` tells the hub not to touch it. About a minute later
@@ -151,7 +160,12 @@ salamander (hub)                                  ▼
   to ocp1's copy and then removes it from the hub's copy, so nothing loops. GitHub never
   needs to reach ocp1.
 - **What the webhook covers.** Pushes to this one repository, so the applications that read
-  it: two on the hub and those carried to ocp1. An Argo CD instance has one shared secret
+  it: two on the hub and those carried to ocp1. Since 30 November 2026, 04:51 UTC, the
+  repository `enterprisewebservice/agent-office` has the same webhook
+  (`REPO=enterprisewebservice/agent-office ./hub/webhook.sh`); 33 of salamander's 54
+  applications read it. GitHub's test call was answered with 200. Checked before: the hub
+  compares at most 20 applications at once, and its repository server peaked at 195 Mi of
+  its 1024 Mi in the week before, 84 Mi around a commit that re-rendered all 33. An Argo CD instance has one shared secret
   for all GitHub repositories, so `hub/webhook.sh` reuses it; another repository gets its
   webhook with `REPO=owner/name ./hub/webhook.sh`. Not covered by any webhook of this kind:
   Helm chart repositories, and ApplicationSets that list repositories through the GitHub
