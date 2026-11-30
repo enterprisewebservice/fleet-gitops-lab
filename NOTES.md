@@ -104,6 +104,15 @@ salamander (hub)                                  ▼
   default and the pull label and annotations in the template switch to pull. The evening's
   mistake shows the split: the generator had written `ocp1-fleet-hello`, the pull label was
   missing, and so the hub applied it itself.
+- **Two separate questions.** Which clusters get the application: a generator answers that,
+  and the lab uses Argo CD's Cluster Decision Resource generator (`clusterDecisionResource`),
+  which reads ACM's placement decision. Who applies it on the cluster: push or pull answers
+  that, and ManifestWork exists only in pull. ManifestWork itself is always fetched by the
+  managed cluster's agent; ocp1 holds a login for the hub, the hub holds none for ocp1.
+  Tested on 30 November 2026, 05:02 UTC: the sample ApplicationSet with Argo CD's cluster
+  generator (`clusters`) in place of the placement-based one, nothing else changed.
+  ManifestWork carried its application to ocp1 all the same: synced and healthy after 3
+  seconds, nothing on the hub. Removed again.
 - **The hub's own copy lags.** In the central OpenShift GitOps the Application for a managed
   cluster first shows sync Unknown and health Unknown: the annotation
   `argocd.argoproj.io/skip-reconcile` tells the hub not to touch it. About a minute later
