@@ -116,15 +116,25 @@ salamander (hub)                                  ▼
   under ApplicationSet and cluster (stolostron/multicloud-integrations,
   `multiclusterStatusAggregation_controller.go`). So every agent has its own ApplicationSet,
   and the hub applies those from git with an ordinary application.
-- **The hub looks at git every three minutes or so.** That is the wait between the merge and
-  the agent's ApplicationSet. To skip it, open the application `fleet-agent-requests` in the
-  hub's OpenShift GitOps and press Refresh.
+- **Why a merge can take minutes to show.** Two built-in intervals of OpenShift GitOps add
+  up. The application controller compares each application with git every 120 seconds plus
+  up to 60 seconds of spread. And the repository server remembers for 3 minutes which commit
+  a branch points to, for every application on that repository. Measured on the fourth
+  delivery, from the controller's log: merge at 04:11:24 UTC. The refresh at 04:12:24 did not
+  see it; another application on this repository had asked 20 seconds before the merge, so
+  the remembered commit was still good for 3 minutes. The refresh at 04:15:08 saw the merge
+  and the sync was done 3 seconds later. A refresh somebody asks for skips the memory: the
+  Refresh button on `fleet-agent-requests` in the hub's OpenShift GitOps, or
+  `oc annotate applications.argoproj.io fleet-agent-requests -n openshift-gitops argocd.argoproj.io/refresh=normal --overwrite`.
+  Measured with the command: a commit pushed one second earlier was synced 2 seconds later.
+  No wait at all needs a webhook from the git server to OpenShift GitOps. Not set up here.
 - **On ACM 2.16 the hub can show Progressing for a healthy application.** Before ACM writes
   Healthy onto the hub's copy it writes Progressing, and when nothing in the status changed
   it then skips the second write. The copy stays on Progressing until the next change, for
   example the next commit. Seen here on `ocp1-agent-scout` right after the second agent
   arrived, because every agent's summary lists the objects of the shared namespace
-  `openshell`. The managed cluster and the summary
+  `openshell`: Progressing from 04:15:35 to 04:25:47 UTC, cleared when ocp1 reported the
+  next commit. The managed cluster and the summary
   (`oc get multiclusterapplicationsetreports -n openshift-gitops`) say Healthy throughout.
   Corrected in ACM's source for 2.17 (stolostron/multicloud-integrations, commit 04e9dab9,
   15 October 2026), not in the 2.16 branch.
