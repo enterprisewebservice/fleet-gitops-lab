@@ -1,0 +1,42 @@
+# Agent requests, the hub's half. Every file in hub/agents is one ApplicationSet, one per
+# agent, and this application keeps them applied on the hub. The central OpenShift GitOps
+# syncs it itself: it is an ordinary application, with no pull label.
+#
+# Why one ApplicationSet per agent and not one for all of them: with the ManifestWork-based
+# pull model, Red Hat Advanced Cluster Management hands back one status per ApplicationSet
+# and cluster. One ApplicationSet that makes an application per agent leaves every agent but
+# one without a status on the hub. Measured here with two agents on ocp1, and the same in
+# the source of ACM 2.16 and 2.17 (stolostron/multicloud-integrations, status aggregation).
+#
+# A hire is then a pull request with two files: the request for the managed cluster
+# (apps/agents/overlays/<name>) and its ApplicationSet (hub/agents/<name>.yaml). The
+# Developer Hub template in devhub/openshell-agent writes both.
+#
+# Deleting this application takes the agents' ApplicationSets and applications with it.
+# It does not stop a running sandbox.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fleet-agent-requests
+  namespace: openshift-gitops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+    targetRevision: main
+    path: hub/agents
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openshift-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 2m

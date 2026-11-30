@@ -35,9 +35,12 @@ salamander (hub)                                  ▼
 | `hub/40-appset-hello.yaml` | salamander | one ApplicationSet for both clusters: our own test application |
 | `apps/hello/` | git source | the test application, one overlay per cluster |
 | `hub/31-placement-agents.yaml` | salamander | which clusters receive agent requests: those labelled `agent-sandbox=openshell` |
-| `hub/50-appset-agents.yaml` | salamander | agent folders in git times those clusters |
+| `hub/50-app-agent-requests.yaml` | salamander | an ordinary application: the hub itself applies every file in `hub/agents` |
+| `hub/agents/<name>.yaml` | git source | one ApplicationSet per agent: where that agent goes |
 | `apps/agents/base/` | git source | one agent request: script, sandbox policy and the Job that carries it out |
-| `apps/agents/overlays/<name>/` | git source | one folder per agent. Adding a folder is the hire |
+| `apps/agents/overlays/<name>/` | git source | one folder per agent: what runs on the managed cluster |
+| `devhub/openshell-agent/` | git source | the Developer Hub template: a form that opens a pull request with the two files of a hire |
+| `devhub/register.sh` | salamander | registers the template in Developer Hub as a catalog location, and removes it |
 
 ## Measured
 
@@ -90,10 +93,32 @@ salamander (hub)                                  ▼
 - **An agent request is a Job, not an object.** OpenShell has no resource you could write into
   git for one sandbox: the sandbox comes from a request to OpenShell's gateway. So git carries
   the request, and a Job runs OpenShell's command line tool with the gateway's client
-  certificate. Removing an agent's folder does not remove its sandbox yet.
+  certificate. Removing an agent's two files removes its applications and its request
+  objects on the managed cluster. It does not stop the sandbox yet.
 - **The small instance needs the namespace handed to it.** The agent request runs in the
   namespace `openshell` on ocp1, which carries the label
   `argocd.argoproj.io/managed-by: openshift-gitops` for that reason.
+- **One ApplicationSet, at most one application per cluster.** With the ManifestWork-based
+  pull model ACM hands back one status per ApplicationSet and cluster. The first version
+  here had one ApplicationSet that made an application per agent folder. With two agents on
+  ocp1 both ran, but the hub showed a status for one of them only, and the summary counted
+  one cluster. ACM's source says the same for 2.16, 2.17 and main: the status is stored
+  under ApplicationSet and cluster (stolostron/multicloud-integrations,
+  `multiclusterStatusAggregation_controller.go`). So every agent has its own ApplicationSet,
+  and the hub applies those from git with an ordinary application.
+- **The form asks, the merge approves.** The Developer Hub template has no access to a
+  cluster. It opens a pull request with Developer Hub's GitHub token, so the pull request's
+  author is that token's account, and the commit carries the Developer Hub user's name with
+  a no-reply address. Closing the pull request declines the hire and nothing reaches a
+  cluster.
+- **Who sees the template.** In salamander's Developer Hub the role of the public workshop's
+  attendees may read one template only, the workshop's own. This one shows for the
+  administrator.
+- **Delete the branch with the merge.** The pull request comes from the branch
+  `hire-<name>`. While that branch exists the same name cannot be requested again: the
+  template stops at its second step.
+- **A change to the template is a git push.** Developer Hub reads the template again on its
+  own schedule, or at once with `./devhub/register.sh refresh`.
 - **Never let the add-on's placement select the hub.** The add-on enforces an ArgoCD resource
   on every cluster it selects. `hub/21-placement-spokes.yaml` keeps the hub out twice: by the
   cluster set and by a rule.
@@ -104,7 +129,9 @@ salamander (hub)                                  ▼
 ## Undo, newest first
 
 ```bash
-oc delete -f hub/50-appset-agents.yaml -f hub/31-placement-agents.yaml
+./devhub/register.sh undo
+oc delete -f hub/50-app-agent-requests.yaml
+oc delete -f hub/31-placement-agents.yaml
 oc delete -f hub/40-appset-hello.yaml
 oc delete -f hub/35-appset-sample.yaml
 oc delete -f hub/30-placement-apps.yaml

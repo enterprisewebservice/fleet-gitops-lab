@@ -2,12 +2,13 @@
 #
 # One form on the hub cluster hires an agent on the OpenShift 5 cluster.
 #
-# The template writes nothing to a cluster. It opens a pull request on this repository that
-# adds one folder under apps/agents/overlays. Merging the pull request is the approval.
-# From there the chain in NOTES.md runs: central OpenShift GitOps on the hub finds the
-# folder, Red Hat Advanced Cluster Management hands the application to the managed cluster,
-# that cluster's own small OpenShift GitOps applies it, and a Job asks OpenShell for the
-# sandbox.
+# The template writes nothing to a cluster. It opens a pull request on this repository with
+# two new files: the request for the managed cluster (apps/agents/overlays/<name>) and the
+# agent's own ApplicationSet for the hub (hub/agents/<name>.yaml). Merging the pull request
+# is the approval. From there the chain in NOTES.md runs: central OpenShift GitOps on the
+# hub applies the ApplicationSet, Red Hat Advanced Cluster Management hands the application
+# to the managed cluster, that cluster's own small OpenShift GitOps applies it, and a Job
+# asks OpenShell for the sandbox.
 #
 # The agent is the OpenClaw agent that Red Hat's starter kit pins. OpenShift AI lists it
 # under AI hub > Agents > Deployments. OpenShell and that list are Developer Preview in
@@ -63,14 +64,25 @@ spec:
           maxLength: 140
 
   steps:
-    # The folder lands in the workspace at the path it has in the repository, so the pull
-    # request below adds exactly this one folder.
+    # Both files land in the workspace at the paths they have in the repository, so the
+    # pull request below adds exactly these two.
     - id: render
       name: Write the agent request
       action: fetch:template
       input:
         url: ./skeleton
         targetPath: apps/agents/overlays/${{ parameters.name }}
+        values:
+          name: ${{ parameters.name }}
+
+    # The agent's own ApplicationSet, see hub/50-app-agent-requests.yaml for why it is one
+    # per agent.
+    - id: placement
+      name: Write the agent's ApplicationSet
+      action: fetch:template:file
+      input:
+        url: ./hub/applicationset.yaml
+        targetPath: hub/agents/${{ parameters.name }}.yaml
         values:
           name: ${{ parameters.name }}
 
@@ -95,7 +107,7 @@ spec:
 
           Merging this pull request is the approval. After the merge:
 
-          1. Central OpenShift GitOps on the hub cluster finds the new folder and writes the application `ocp1-agent-${{ parameters.name }}`.
+          1. Central OpenShift GitOps on the hub cluster applies the agent's ApplicationSet, which writes the application `ocp1-agent-${{ parameters.name }}`.
           2. Red Hat Advanced Cluster Management hands it to the OpenShift 5 cluster, whose own small OpenShift GitOps applies it.
           3. A job asks OpenShell for the sandbox, allows the one network path to the model and asks the agent a question. The request only counts as done when the agent answers.
 
