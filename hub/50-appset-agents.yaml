@@ -1,0 +1,56 @@
+# Agents as folders. Every folder under apps/agents/overlays is one agent request, and this
+# ApplicationSet turns each of them into an Application for every cluster that runs OpenShell.
+#
+# The matrix multiplies two lists: the folders in git and the clusters the placement
+# gitops-fleet-agents selects. All of these go to managed clusters, so the pull label and
+# annotations sit in the one template (ManifestWork-based pull, as in 40-appset-hello.yaml).
+#
+# A hire is then a git change: add a folder, and the agent appears on the cluster and in
+# OpenShift AI's list of agents. That folder is what a Developer Hub template would write.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-agents
+  namespace: openshift-gitops
+spec:
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+              revision: main
+              directories:
+                - path: apps/agents/overlays/*
+          - clusterDecisionResource:
+              configMapRef: acm-placement
+              labelSelector:
+                matchLabels:
+                  cluster.open-cluster-management.io/placement: gitops-fleet-agents
+              requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: '{{name}}-agent-{{path.basename}}'
+      labels:
+        apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+      annotations:
+        apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+        apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+        argocd.argoproj.io/skip-reconcile: "true"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: openshell
+      syncPolicy:
+        automated:
+          selfHeal: true
+        retry:
+          limit: 3
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m

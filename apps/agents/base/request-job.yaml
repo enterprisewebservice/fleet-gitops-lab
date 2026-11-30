@@ -1,0 +1,77 @@
+# Carries out one agent request (request.sh) each time OpenShift GitOps syncs the application.
+# A hook, because a Job cannot be changed once it exists: before every sync the last one is
+# removed and a new one runs. Its log stays until the next sync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-request
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 1200
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: request
+          image: registry.access.redhat.com/ubi9/ubi:latest
+          command: ["/bin/bash", "/request/request.sh"]
+          env:
+            - name: HOME
+              value: /work/home
+            - name: XDG_CONFIG_HOME
+              value: /work/home/.config
+            - name: PATH
+              value: /work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            # OpenShell's gateway, reached inside the cluster with the client certificate
+            # that OpenShell's install generated.
+            - name: GATEWAY_URL
+              value: https://openshell.openshell.svc.cluster.local:8080
+            # The upstream OpenClaw image that Red Hat's starter kit pins.
+            - name: AGENT_IMAGE
+              value: ghcr.io/openclaw/openclaw@sha256:d0ded1dd76939b2bf4d67ef2d13247b8b160aa5666331d4a0b0e58811182cbb8
+            # The model on this cluster: NVIDIA Nemotron Nano 9B v2, served by OpenShift AI.
+            - name: MODEL_HOST
+              value: nemotron-nano-9b-v2-predictor.agent-playground.svc.cluster.local
+            - name: MODEL_PORT
+              value: "8080"
+            - name: MODEL_ID
+              value: nemotron-nano-9b-v2
+            - name: MODEL_CONTEXT
+              value: "131072"
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: mtls
+              mountPath: /mtls
+              readOnly: true
+            - name: request
+              mountPath: /request
+              readOnly: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: work
+          emptyDir: {}
+        - name: mtls
+          secret:
+            secretName: openshell-client-tls
+            defaultMode: 0440
+        - name: request
+          configMap:
+            name: agent-request

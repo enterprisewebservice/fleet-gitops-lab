@@ -1,0 +1,12 @@
+# Base policy for the OpenClaw sandbox on ocp1.
+# Red Hat's deny-network.yaml (agent-ops, examples/policies) with one more read-only folder:
+# the upstream OpenClaw image keeps the program in /app. No network access at all here;
+# the model endpoint is added as a named rule after the sandbox exists (see 40-openclaw-sandbox.sh).
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib, /lib64, /proc, /dev/urandom, /etc, /var/log, /app]
+  read_write: [/tmp, /var/tmp, /dev/null]
+landlock:
+  compatibility: best_effort
+network_policies: {}

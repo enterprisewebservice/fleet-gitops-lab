@@ -17,6 +17,8 @@ metadata:
     cloud: auto-detect
     vendor: auto-detect
     cluster.open-cluster-management.io/clusterset: gitops-fleet
+    # A capability label: this cluster runs OpenShell, so agent requests may be placed on it.
+    agent-sandbox: openshell
 spec:
   hubAcceptsClient: true
 ---

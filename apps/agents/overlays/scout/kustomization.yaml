@@ -1,0 +1,16 @@
+# The agent "scout". This folder IS the hire: adding a folder like it creates an agent.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+nameSuffix: -scout
+patches:
+  - target:
+      kind: Job
+      name: agent-request
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: AGENT_NAME
+          value: scout

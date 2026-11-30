@@ -1,0 +1,25 @@
+# Which clusters receive agent requests: only clusters of the set that say they run OpenShell
+# (label agent-sandbox=openshell on the ManagedCluster). Placement by capability, not by name.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: gitops-fleet-agents
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - gitops-fleet
+  tolerations:
+    - key: cluster.open-cluster-management.io/unreachable
+      operator: Exists
+    - key: cluster.open-cluster-management.io/unavailable
+      operator: Exists
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - key: agent-sandbox
+              operator: In
+              values:
+                - openshell
+            - key: local-cluster
+              operator: DoesNotExist
