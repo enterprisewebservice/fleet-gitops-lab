@@ -1,0 +1,49 @@
+# Where the agent pilot goes: to every cluster the placement gitops-fleet-agents
+# selects. Today those are the clusters labelled agent-sandbox=openshell.
+#
+# One ApplicationSet per agent, on purpose. With the ManifestWork-based pull model, Red Hat
+# Advanced Cluster Management hands back one status per ApplicationSet and cluster. Several
+# agents in one ApplicationSet would leave all but one without a status on the hub.
+#
+# Written by the Developer Hub template "Agent in an OpenShell sandbox"
+# (devhub/openshell-agent). The hub applies this file itself: hub/50-app-agent-requests.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-agent-pilot
+  namespace: openshift-gitops
+spec:
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: gitops-fleet-agents
+        requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: '{{name}}-agent-pilot'
+      labels:
+        apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+      annotations:
+        apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+        apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+        argocd.argoproj.io/skip-reconcile: "true"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: apps/agents/overlays/pilot
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: openshell
+      syncPolicy:
+        automated:
+          selfHeal: true
+        retry:
+          limit: 3
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m
