@@ -14,8 +14,8 @@
 # under AI hub > Agents > Deployments. OpenShell and that list are Developer Preview in
 # OpenShift AI 3.5.
 #
-# Three addresses of this lab are written out below: this repository, the hub's OpenShift
-# GitOps and OpenShift AI on the OpenShift 5 cluster. Move the lab and they change here.
+# Three addresses of this lab are written out below: this repository, the hub's console and
+# OpenShift AI on the OpenShift 5 cluster. Move the lab and they change here.
 #
 # Registered in Developer Hub as a catalog location: devhub/register.sh.
 apiVersion: scaffolder.backstage.io/v1beta3
@@ -120,8 +120,10 @@ spec:
       - title: Pull request to approve
         url: ${{ steps['pr'].output.remoteUrl }}
         icon: github
-      - title: The application in OpenShift GitOps (there after the merge)
-        url: https://openshift-gitops-server-openshift-gitops.apps.salamander.aimlworkbench.com/applications/openshift-gitops/ocp1-agent-${{ parameters.name }}
+      # The console's page of the application, not the OpenShift GitOps one: the person who may
+      # use this form is a seat user on that page, and a seat user sees only its own applications there.
+      - title: The application on the hub (there after the merge)
+        url: https://console-openshift-console.apps.salamander.aimlworkbench.com/k8s/ns/openshift-gitops/argoproj.io~v1alpha1~Application/ocp1-agent-${{ parameters.name }}
       - title: Agents in OpenShift AI on the OpenShift 5 cluster
         url: https://rh-ai.apps.ocp1.kflowtech.com/ai-hub/agents/deployments/openshell
     text:
