@@ -52,15 +52,25 @@ salamander (hub)                                  ▼
   carried it in the ManifestWork `ocp1-fleet-sample-6f6a2`. On ocp1 it became Synced and
   Healthy; the pod runs under `restricted-v2`. About a minute later the hub's summary
   (`MulticlusterApplicationSetReport fleet-sample`) showed 1 cluster, synced 1, healthy 1.
+- **Second delivery, both clusters.** `fleet-hello` wrote two Applications: `ocp1-fleet-hello`
+  (pull, synced on ocp1 by its small instance) and `local-cluster-fleet-hello` (synced on
+  salamander by the central instance). Both Synced and Healthy. Each cluster's page
+  answers with its own text, from its own overlay. On salamander the pod runs on a worker.
 - **Salamander's own 51 applications.** Same sync and health as in the snapshot taken before
   the first change.
 
 ## Things to know
 
-- **The hub's own copy says Unknown.** In the central OpenShift GitOps the Application
-  `ocp1-fleet-sample` shows sync Unknown and health Unknown. That is by design: the annotation
-  `argocd.argoproj.io/skip-reconcile` tells the hub not to touch it. The real state is in the
-  summary report and in ACM's console.
+- **The hub's own copy lags.** In the central OpenShift GitOps the Application for a managed
+  cluster first shows sync Unknown and health Unknown: the annotation
+  `argocd.argoproj.io/skip-reconcile` tells the hub not to touch it. About a minute later
+  ACM writes the managed cluster's sync and health onto it. There is no resource tree and
+  no log view for it on the hub; that is what the Argo CD Agent way adds.
+- **Mind the indentation of the generator's template.** In `hub/40-appset-hello.yaml` the
+  pull label and annotations sit in a template INSIDE `clusterDecisionResource`. One level
+  further out the cluster drops the block without a word, the Application comes out as an
+  ordinary one, and the hub syncs it onto itself. It happened once here, for about a minute.
+  Check with `oc apply --dry-run=server -o yaml` that the block survives.
 - **Rights of the small instance.** Its controller may read everything on ocp1 and may write
   namespaces, RBAC, operators and cluster configuration, the operator's default for an
   instance in `openshift-gitops`. It may deploy into a namespace only when the namespace

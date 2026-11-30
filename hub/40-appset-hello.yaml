@@ -24,19 +24,21 @@ spec:
           matchLabels:
             cluster.open-cluster-management.io/placement: gitops-fleet-apps
         requeueAfterSeconds: 30
-      template:
-        metadata:
-          labels:
-            apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
-          annotations:
-            apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
-            apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
-            argocd.argoproj.io/skip-reconcile: "true"
-        spec:
-          project: default
-          destination:
-            server: https://kubernetes.default.svc
-            namespace: fleet-hello
+        # This template belongs INSIDE clusterDecisionResource. One level further out the
+        # cluster drops it without a word, and the hub then syncs the Application itself.
+        template:
+          metadata:
+            labels:
+              apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+            annotations:
+              apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+              apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+              argocd.argoproj.io/skip-reconcile: "true"
+          spec:
+            project: default
+            destination:
+              server: https://kubernetes.default.svc
+              namespace: fleet-hello
     - list:
         elements:
           - name: local-cluster
