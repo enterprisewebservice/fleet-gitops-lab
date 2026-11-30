@@ -1,0 +1,22 @@
+# The OpenShift GitOps add-on, without the Argo CD Agent: the ManifestWork-based pull model.
+# ACM guide 2.16, GitOps, 1.16 "Enabling Red Hat OpenShift GitOps add-on without the Argo CD
+# Agent" and 1.17 "Enabling a deployment based on Operator Lifecycle Manager".
+# ACM installs and keeps the OpenShift GitOps operator and an Argo CD instance on every
+# cluster the placement selects. Nothing is changed on the central instance.
+apiVersion: apps.open-cluster-management.io/v1beta1
+kind: GitOpsCluster
+metadata:
+  name: gitops-fleet
+  namespace: openshift-gitops
+spec:
+  argoServer:
+    argoNamespace: openshift-gitops
+  placementRef:
+    kind: Placement
+    apiVersion: cluster.open-cluster-management.io/v1beta1
+    name: gitops-fleet-spokes
+    namespace: openshift-gitops
+  gitopsAddon:
+    enabled: true
+    olmSubscription:
+      enabled: true

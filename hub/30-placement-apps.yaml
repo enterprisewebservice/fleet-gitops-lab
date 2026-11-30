@@ -1,0 +1,22 @@
+# Which clusters receive applications through the pull model. A placement of its own, separate
+# from the one that hands out the add-on (ACM guide, "Deploy an application with the
+# ManifestWork-based pull model"). Same rules today: the set gitops-fleet, never the hub.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: gitops-fleet-apps
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - gitops-fleet
+  tolerations:
+    - key: cluster.open-cluster-management.io/unreachable
+      operator: Exists
+    - key: cluster.open-cluster-management.io/unavailable
+      operator: Exists
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - key: local-cluster
+              operator: DoesNotExist

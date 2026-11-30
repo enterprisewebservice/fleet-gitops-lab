@@ -1,0 +1,9 @@
+# Lets placements in the namespace of the central OpenShift GitOps select clusters of the set
+# gitops-fleet. Only that set: salamander itself (local-cluster, set "default") stays out of reach.
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSetBinding
+metadata:
+  name: gitops-fleet
+  namespace: openshift-gitops
+spec:
+  clusterSet: gitops-fleet

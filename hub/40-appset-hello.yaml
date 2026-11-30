@@ -1,0 +1,65 @@
+# One ApplicationSet on the central OpenShift GitOps (salamander) for every cluster.
+#
+# Two generators, because the two kinds of cluster are reached in two ways:
+#   1. the clusters ACM selects (placement gitops-fleet-apps): the ManifestWork-based pull
+#      model. The Application is only written here; ACM carries it to the cluster, and that
+#      cluster's own small OpenShift GitOps pulls from git and syncs. The label and the three
+#      annotations switch this on (ACM guide 2.16, GitOps, 1.7.2). They sit in the
+#      generator's own template, so only these Applications carry them.
+#   2. the hub itself (local-cluster): an ordinary Application that the central instance
+#      syncs directly, as it does for everything else on salamander. Red Hat's examples keep
+#      the hub out of the pull placements.
+#
+# The path ends in the cluster's name, so each cluster gets its own overlay.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-hello
+  namespace: openshift-gitops
+spec:
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: gitops-fleet-apps
+        requeueAfterSeconds: 30
+      template:
+        metadata:
+          labels:
+            apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+          annotations:
+            apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+            apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+            argocd.argoproj.io/skip-reconcile: "true"
+        spec:
+          project: default
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: fleet-hello
+    - list:
+        elements:
+          - name: local-cluster
+  template:
+    metadata:
+      name: '{{name}}-fleet-hello'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: 'apps/hello/overlays/{{name}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: fleet-hello
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        # The rights for a new namespace arrive a few seconds after the namespace itself.
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

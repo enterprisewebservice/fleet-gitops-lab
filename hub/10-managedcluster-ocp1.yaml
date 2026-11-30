@@ -1,0 +1,36 @@
+# The OpenShift 5 cluster (ocp1.kflowtech.com) as a managed cluster of salamander's ACM.
+# ACM guide 2.16, Clusters, 1.19.7 "Prepare for cluster import" and 1.19.10 "Import the
+# klusterlet add-on". The import itself is import-ocp1.sh (1.19.9 "Import a cluster manually").
+#
+# Outside the support matrix: ACM 2.16 lists OpenShift 4.19 to 4.22 as managed clusters,
+# this one runs OpenShift 5.0.1. A lab combination.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ocp1
+---
+apiVersion: cluster.open-cluster-management.io/v1
+kind: ManagedCluster
+metadata:
+  name: ocp1
+  labels:
+    cloud: auto-detect
+    vendor: auto-detect
+    cluster.open-cluster-management.io/clusterset: gitops-fleet
+spec:
+  hubAcceptsClient: true
+---
+apiVersion: agent.open-cluster-management.io/v1
+kind: KlusterletAddonConfig
+metadata:
+  name: ocp1
+  namespace: ocp1
+spec:
+  applicationManager:
+    enabled: true
+  certPolicyController:
+    enabled: true
+  policyController:
+    enabled: true
+  searchCollector:
+    enabled: true

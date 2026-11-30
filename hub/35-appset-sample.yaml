@@ -1,0 +1,58 @@
+# First proof of the ManifestWork-based pull model, with the sample application that the ACM
+# guide itself uses (2.16, GitOps, 1.2): https://github.com/stolostron/application-samples,
+# folder helloworld. A public repository, so neither cluster needs a login for it.
+#
+# The Application is only written here, on the hub. ACM carries it to every cluster the
+# placement gitops-fleet-apps selects, and that cluster's own small OpenShift GitOps pulls
+# from git and syncs. The label and the three annotations switch this on.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-sample
+  namespace: openshift-gitops
+spec:
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: gitops-fleet-apps
+        requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: '{{name}}-fleet-sample'
+      labels:
+        apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+      annotations:
+        apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+        apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+        argocd.argoproj.io/skip-reconcile: "true"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/stolostron/application-samples.git
+        targetRevision: HEAD
+        path: helloworld
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: fleet-sample
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        # The sample has no Namespace of its own, so OpenShift GitOps creates it. The label
+        # hands the new namespace to the instance in openshift-gitops; the operator then gives
+        # that instance the rights to deploy into it. Without the label the sync fails with
+        # "deployments.apps is forbidden" (ACM guide 2.16, GitOps, 1.7).
+        managedNamespaceMetadata:
+          labels:
+            argocd.argoproj.io/managed-by: openshift-gitops
+        # The rights arrive a few seconds after the namespace, so the first try may fail.
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

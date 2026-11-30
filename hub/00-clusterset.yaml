@@ -1,0 +1,10 @@
+# A cluster set of its own for the clusters that the central OpenShift GitOps on salamander
+# delivers to through the pull model. local-cluster (salamander itself) is NOT in this set,
+# so nothing that selects this set can ever act on salamander's own OpenShift GitOps.
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSet
+metadata:
+  name: gitops-fleet
+spec:
+  clusterSelector:
+    selectorType: ExclusiveClusterSetLabel

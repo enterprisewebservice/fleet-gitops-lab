@@ -1,0 +1,26 @@
+# What is different on salamander, the hub (managed cluster name: local-cluster).
+# Salamander's control-plane nodes accept ordinary pods, and test workloads must stay off
+# them, so this overlay keeps the pod on worker nodes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: hello
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "Hello from salamander, the hub. Delivered and synced by the central OpenShift GitOps on this cluster."
+      - op: add
+        path: /spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+                    - key: node-role.kubernetes.io/master
+                      operator: DoesNotExist

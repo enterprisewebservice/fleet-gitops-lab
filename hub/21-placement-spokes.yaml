@@ -1,0 +1,23 @@
+# Which clusters get the OpenShift GitOps add-on: every cluster of the set gitops-fleet.
+# The second rule keeps the hub out even if it were ever moved into the set. The add-on enforces
+# an ArgoCD resource on the clusters it selects, and on salamander that would be the central
+# OpenShift GitOps itself.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: gitops-fleet-spokes
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - gitops-fleet
+  tolerations:
+    - key: cluster.open-cluster-management.io/unreachable
+      operator: Exists
+    - key: cluster.open-cluster-management.io/unavailable
+      operator: Exists
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - key: local-cluster
+              operator: DoesNotExist
