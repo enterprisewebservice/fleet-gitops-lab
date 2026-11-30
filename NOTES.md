@@ -34,6 +34,10 @@ salamander (hub)                                  ▼
 | `hub/35-appset-sample.yaml` | salamander | first delivery: Red Hat's public sample `helloworld` |
 | `hub/40-appset-hello.yaml` | salamander | one ApplicationSet for both clusters: our own test application |
 | `apps/hello/` | git source | the test application, one overlay per cluster |
+| `hub/31-placement-agents.yaml` | salamander | which clusters receive agent requests: those labelled `agent-sandbox=openshell` |
+| `hub/50-appset-agents.yaml` | salamander | agent folders in git times those clusters |
+| `apps/agents/base/` | git source | one agent request: script, sandbox policy and the Job that carries it out |
+| `apps/agents/overlays/<name>/` | git source | one folder per agent. Adding a folder is the hire |
 
 ## Measured
 
@@ -56,8 +60,15 @@ salamander (hub)                                  ▼
   (pull, synced on ocp1 by its small instance) and `local-cluster-fleet-hello` (synced on
   salamander by the central instance). Both Synced and Healthy. Each cluster's page
   answers with its own text, from its own overlay. On salamander the pod runs on a worker.
-- **Salamander's own 51 applications.** Same sync and health as in the snapshot taken before
-  the first change.
+- **Third delivery, an agent.** The folder `apps/agents/overlays/scout` became the Application
+  `ocp1-agent-scout`. On ocp1 its Job asked OpenShell for the sandbox, added the one network
+  rule for the model, set the model and then asked the agent a question. It answered
+  `AGENT_OK`, and only then did the request count as done. OpenShift AI on ocp1 lists it under
+  AI hub > Agents > Deployments, project OpenShell: `default--scout`, Sandboxed, Ready.
+- **Salamander's own 51 applications.** 50 have the same sync and health as in the snapshot
+  taken before the first change. The 51st, `price-check-api`, was retired during the evening
+  by a commit in its own repository, not by this lab. The central ArgoCD resource is at the
+  same generation as before.
 
 ## Things to know
 
@@ -76,6 +87,13 @@ salamander (hub)                                  ▼
   instance in `openshift-gitops`. It may deploy into a namespace only when the namespace
   carries the label `argocd.argoproj.io/managed-by: openshift-gitops`. Red Hat's guide shows
   a cluster-admin binding as the quick way and says to use least privilege in production.
+- **An agent request is a Job, not an object.** OpenShell has no resource you could write into
+  git for one sandbox: the sandbox comes from a request to OpenShell's gateway. So git carries
+  the request, and a Job runs OpenShell's command line tool with the gateway's client
+  certificate. Removing an agent's folder does not remove its sandbox yet.
+- **The small instance needs the namespace handed to it.** The agent request runs in the
+  namespace `openshell` on ocp1, which carries the label
+  `argocd.argoproj.io/managed-by: openshift-gitops` for that reason.
 - **Never let the add-on's placement select the hub.** The add-on enforces an ArgoCD resource
   on every cluster it selects. `hub/21-placement-spokes.yaml` keeps the hub out twice: by the
   cluster set and by a rule.
@@ -86,6 +104,8 @@ salamander (hub)                                  ▼
 ## Undo, newest first
 
 ```bash
+oc delete -f hub/50-appset-agents.yaml -f hub/31-placement-agents.yaml
+oc delete -f hub/40-appset-hello.yaml
 oc delete -f hub/35-appset-sample.yaml
 oc delete -f hub/30-placement-apps.yaml
 oc delete -f hub/22-gitopscluster.yaml
