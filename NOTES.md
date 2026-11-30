@@ -68,6 +68,16 @@ salamander (hub)                                  ▼
   rule for the model, set the model and then asked the agent a question. It answered
   `AGENT_OK`, and only then did the request count as done. OpenShift AI on ocp1 lists it under
   AI hub > Agents > Deployments, project OpenShell: `default--scout`, Sandboxed, Ready.
+- **Fourth delivery, a hire from Developer Hub.** The template `openshell-agent` ran in
+  salamander's Developer Hub for the name `pilot` and opened pull request 2 in 7 seconds,
+  with two files: `apps/agents/overlays/pilot/kustomization.yaml` and `hub/agents/pilot.yaml`.
+  The run went through Developer Hub's scaffolder API with a service token, the same backend
+  the form calls. The form page itself was not opened in a browser: that needs a sign-in.
+  After the merge the hub applied the ApplicationSet `fleet-agent-pilot` 3 minutes 47 seconds
+  later, at its next look at git. Within the same second the application was on ocp1 and its
+  Job started. 2 minutes 10 seconds later the agent had answered `AGENT_OK`. From merge to
+  running agent: 5 minutes 55 seconds. The hub then showed both agents, `ocp1-agent-scout`
+  and `ocp1-agent-pilot`, each with its own summary: 1 cluster, synced 1, healthy 1.
 - **Salamander's own 51 applications.** 50 have the same sync and health as in the snapshot
   taken before the first change. The 51st, `price-check-api`, was retired during the evening
   by a commit in its own repository, not by this lab. The central ArgoCD resource is at the
@@ -106,6 +116,18 @@ salamander (hub)                                  ▼
   under ApplicationSet and cluster (stolostron/multicloud-integrations,
   `multiclusterStatusAggregation_controller.go`). So every agent has its own ApplicationSet,
   and the hub applies those from git with an ordinary application.
+- **The hub looks at git every three minutes or so.** That is the wait between the merge and
+  the agent's ApplicationSet. To skip it, open the application `fleet-agent-requests` in the
+  hub's OpenShift GitOps and press Refresh.
+- **On ACM 2.16 the hub can show Progressing for a healthy application.** Before ACM writes
+  Healthy onto the hub's copy it writes Progressing, and when nothing in the status changed
+  it then skips the second write. The copy stays on Progressing until the next change, for
+  example the next commit. Seen here on `ocp1-agent-scout` right after the second agent
+  arrived, because every agent's summary lists the objects of the shared namespace
+  `openshell`. The managed cluster and the summary
+  (`oc get multiclusterapplicationsetreports -n openshift-gitops`) say Healthy throughout.
+  Corrected in ACM's source for 2.17 (stolostron/multicloud-integrations, commit 04e9dab9,
+  15 October 2026), not in the 2.16 branch.
 - **The form asks, the merge approves.** The Developer Hub template has no access to a
   cluster. It opens a pull request with Developer Hub's GitHub token, so the pull request's
   author is that token's account, and the commit carries the Developer Hub user's name with
