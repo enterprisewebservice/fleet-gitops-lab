@@ -41,6 +41,7 @@ salamander (hub)                                  ▼
 | `apps/agents/overlays/<name>/` | git source | one folder per agent: what runs on the managed cluster |
 | `devhub/openshell-agent/` | git source | the Developer Hub template: a form that opens a pull request with the two files of a hire |
 | `devhub/register.sh` | salamander | registers the template in Developer Hub as a catalog location, and removes it |
+| `hub/webhook.sh` | GitHub and salamander | the webhook: GitHub tells the hub about every push to this repository |
 
 ## Measured
 
@@ -78,6 +79,15 @@ salamander (hub)                                  ▼
   Job started. 2 minutes 10 seconds later the agent had answered `AGENT_OK`. From merge to
   running agent: 5 minutes 55 seconds. The hub then showed both agents, `ocp1-agent-scout`
   and `ocp1-agent-pilot`, each with its own summary: 1 cluster, synced 1, healthy 1.
+- **The webhook.** Since 30 November 2026, 04:35 UTC, GitHub calls the hub's OpenShift GitOps
+  on every push to this repository. Measured after a plain push: GitHub's call arrived 1
+  second later, the hub's applications had the commit after 2 seconds, and the applications
+  on ocp1 after 3 seconds. Without the webhook ocp1 once needed 5 minutes 43 seconds for a
+  commit. Measured for a hire, pull request 3: merge at 04:37:45, the agent's Job on ocp1
+  started at 04:37:50 and the agent had answered at 04:40:00. From merge to running agent:
+  2 minutes 15 seconds, down from 5 minutes 55 seconds. Removing an agent's two files took
+  its ApplicationSet, both applications and its request objects away within 3 seconds of
+  the push; the sandbox stayed.
 - **Salamander's own 51 applications.** 50 have the same sync and health as in the snapshot
   taken before the first change. The 51st, `price-check-api`, was retired during the evening
   by a commit in its own repository, not by this lab. The central ArgoCD resource is at the
@@ -127,7 +137,26 @@ salamander (hub)                                  ▼
   Refresh button on `fleet-agent-requests` in the hub's OpenShift GitOps, or
   `oc annotate applications.argoproj.io fleet-agent-requests -n openshift-gitops argocd.argoproj.io/refresh=normal --overwrite`.
   Measured with the command: a commit pushed one second earlier was synced 2 seconds later.
-  No wait at all needs a webhook from the git server to OpenShift GitOps. Not set up here.
+  The webhook below asks for exactly that refresh on every push.
+- **How the webhook works.** GitHub half: in the repository's settings, one webhook for
+  pushes to `https://<the hub's OpenShift GitOps>/api/webhook`. Hub half: the key
+  `webhook.github.secret` in the Secret `argocd-secret`. On a push GitHub sends a description
+  of it, signed with the shared secret. OpenShift GitOps checks the signature, looks up which
+  applications read that repository and branch, and asks for a refresh of each. It never
+  takes content from the call: it still pulls from git. A call without a valid signature is
+  answered with 400, tested. A lost call costs nothing but time, the scheduled look still
+  happens.
+- **One webhook on the hub also reaches the managed cluster.** For an application that is
+  carried to ocp1 the hub cannot refresh anything itself. ACM passes the refresh request on
+  to ocp1's copy and then removes it from the hub's copy, so nothing loops. GitHub never
+  needs to reach ocp1.
+- **What the webhook covers.** Pushes to this one repository, so the applications that read
+  it: two on the hub and those carried to ocp1. An Argo CD instance has one shared secret
+  for all GitHub repositories, so `hub/webhook.sh` reuses it; another repository gets its
+  webhook with `REPO=owner/name ./hub/webhook.sh`. Not covered by any webhook of this kind:
+  Helm chart repositories, and ApplicationSets that list repositories through the GitHub
+  API. When the shared secret is first set the OpenShift GitOps server reloads itself: its
+  page is away for about a second, no pod restarts.
 - **On ACM 2.16 the hub can show Progressing for a healthy application.** Before ACM writes
   Healthy onto the hub's copy it writes Progressing, and when nothing in the status changed
   it then skips the second write. The copy stays on Progressing until the next change, for
@@ -161,6 +190,8 @@ salamander (hub)                                  ▼
 ## Undo, newest first
 
 ```bash
+./hub/webhook.sh undo
+./hub/webhook.sh forget
 ./devhub/register.sh undo
 oc delete -f hub/50-app-agent-requests.yaml
 oc delete -f hub/31-placement-agents.yaml
