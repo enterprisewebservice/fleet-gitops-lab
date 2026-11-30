@@ -6,7 +6,8 @@
 # annotations sit in the one template (ManifestWork-based pull, as in 40-appset-hello.yaml).
 #
 # A hire is then a git change: add a folder, and the agent appears on the cluster and in
-# OpenShift AI's list of agents. That folder is what a Developer Hub template would write.
+# OpenShift AI's list of agents. The Developer Hub template in devhub/openshell-agent writes
+# that folder, through a pull request.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

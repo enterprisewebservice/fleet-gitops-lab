@@ -1,0 +1,19 @@
+# One agent request: ${{ values.name }}
+# Written by the Developer Hub template "Agent in an OpenShell sandbox"
+# (devhub/openshell-agent). This folder is the hire: the ApplicationSet fleet-agents on the
+# hub turns it into an application for every cluster that runs OpenShell.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+nameSuffix: "-${{ values.name }}"
+patches:
+  - target:
+      kind: Job
+      name: agent-request
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: AGENT_NAME
+          value: "${{ values.name }}"
