@@ -6,6 +6,7 @@ resources:
   - api.yaml
   - web.yaml
   - route.yaml
+  - network-policies.yaml
 # The three programs, as one ConfigMap. The name gets a hash, so a change restarts the pods.
 configMapGenerator:
   - name: shop-code
