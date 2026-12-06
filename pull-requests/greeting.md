@@ -1,12 +1,12 @@
-One line changes: the greeting that the second cluster shows.
+One line changes: the greeting that the hub's hello page shows.
 
 **What happens on merge**
 
 1. GitHub tells the hub's OpenShift GitOps about the push.
-2. The hub hands the new revision to the second cluster.
-3. That cluster's own small OpenShift GitOps applies it, and its page shows the new greeting.
+2. OpenShift GitOps compares git with the cluster and finds one difference.
+3. It applies the difference, and the page shows the new greeting.
 
-Nobody logs in to a cluster.
+Nobody logs in to the cluster.
 
 Drafted by a coding agent. A person merges.
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The pull requests that are merged live in a demo, and the way back after a rehearsal.
 #
-#   pull-requests/prepare.sh greeting         open the pull request that changes the greeting on the second cluster
+#   pull-requests/prepare.sh greeting         open the pull request that changes the greeting on the hub
 #   pull-requests/prepare.sh greeting-reset   put the first greeting back on main
 #   pull-requests/prepare.sh rules            open the pull request that adds the shop's network rules
 #   pull-requests/prepare.sh rules-reset      take the rules off main again
@@ -13,9 +13,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 REPO=enterprisewebservice/fleet-gitops-lab
-GREETING_FILE=apps/hello/overlays/ocp1/kustomization.yaml
-OLD="Delivered by the central OpenShift GitOps on salamander and synced here by this cluster's own small OpenShift GitOps."
-NEW="This greeting was changed by a pull request. Nobody logged in to this cluster."
+GREETING_FILE=apps/hello/overlays/local-cluster/kustomization.yaml
+OLD="Delivered and synced by the central OpenShift GitOps on this cluster."
+NEW="This greeting was changed by a pull request. Nobody logged in to the cluster."
 RULES_SRC=pull-requests/rules/network-policies.yaml
 RULES_DST=apps/shop/base/network-policies.yaml
 KUST=apps/shop/base/kustomization.yaml
@@ -65,8 +65,8 @@ case "${1:-}" in
     git checkout -q -B greeting
     swap "$GREETING_FILE" "$OLD" "$NEW"
     git add "$GREETING_FILE"
-    commit "Change the greeting on the second cluster"
-    open_pr greeting "Change the greeting on the second cluster" pull-requests/greeting.md
+    commit "Change the greeting on the hub"
+    open_pr greeting "Change the greeting on the hub" pull-requests/greeting.md
     ;;
   greeting-reset)
     clean_main
