@@ -1,0 +1,67 @@
+# The visitor. It lives in another project and probes the shop's three services.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: visitor
+  namespace: fleet-visitor
+  labels:
+    app: visitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: visitor
+  template:
+    metadata:
+      labels:
+        app: visitor
+    spec:
+      containers:
+        - name: visitor
+          # Red Hat's minimal Python image, 66 MB. The program comes from the ConfigMap.
+          image: registry.access.redhat.com/ubi9/python-312-minimal@sha256:d6a5232a1befc70acdb93ccdcc97202eeef53701bcbb90c5398f7006c68ca318
+          command: ["python3", "/app/visitor.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: TARGETS
+              value: "web=web.fleet-shop.svc.cluster.local:8080,api=api.fleet-shop.svc.cluster.local:8080,database=db.fleet-shop.svc.cluster.local:5432"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: code
+          configMap:
+            name: visitor-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: visitor
+  namespace: fleet-visitor
+spec:
+  selector:
+    app: visitor
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

@@ -1,0 +1,43 @@
+# The shop and the visitor, for the network rules demo. Both run on the hub only, because the
+# hub is the cluster that Red Hat Advanced Cluster Security watches. Two ordinary Applications
+# that the central OpenShift GitOps syncs itself:
+#   local-cluster-fleet-shop     three services in the project fleet-shop
+#   local-cluster-fleet-visitor  one pod in another project that tries to reach them
+# The network rules are NOT in the shop's folder at first. A pull request adds them
+# (pull-requests/prepare.sh rules), and merging it closes the shop.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-shop
+  namespace: openshift-gitops
+spec:
+  generators:
+    - list:
+        elements:
+          - name: local-cluster
+            app: shop
+          - name: local-cluster
+            app: visitor
+  template:
+    metadata:
+      name: '{{name}}-fleet-{{app}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: 'apps/{{app}}/overlays/{{name}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'fleet-{{app}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        # The rights for a new namespace arrive a few seconds after the namespace itself.
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

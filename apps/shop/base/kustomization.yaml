@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - db.yaml
+  - api.yaml
+  - web.yaml
+  - route.yaml
+# The three programs, as one ConfigMap. The name gets a hash, so a change restarts the pods.
+configMapGenerator:
+  - name: shop-code
+    namespace: fleet-shop
+    files:
+      - code/db.py
+      - code/api.py
+      - code/web.py

@@ -1,0 +1,67 @@
+# The api. It talks to the database. Only the web page may talk to it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: fleet-shop
+  labels:
+    app: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          # Red Hat's minimal Python image, 66 MB. The program comes from the ConfigMap.
+          image: registry.access.redhat.com/ubi9/python-312-minimal@sha256:d6a5232a1befc70acdb93ccdcc97202eeef53701bcbb90c5398f7006c68ca318
+          command: ["python3", "/app/api.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_URL
+              value: http://db.fleet-shop.svc.cluster.local:5432/
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: code
+          configMap:
+            name: shop-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: fleet-shop
+spec:
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

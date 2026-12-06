@@ -1,0 +1,67 @@
+# The web page. It talks to the api, and the route makes it public.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: fleet-shop
+  labels:
+    app: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          # Red Hat's minimal Python image, 66 MB. The program comes from the ConfigMap.
+          image: registry.access.redhat.com/ubi9/python-312-minimal@sha256:d6a5232a1befc70acdb93ccdcc97202eeef53701bcbb90c5398f7006c68ca318
+          command: ["python3", "/app/web.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: API_URL
+              value: http://api.fleet-shop.svc.cluster.local:8080/
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: code
+          configMap:
+            name: shop-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: fleet-shop
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
