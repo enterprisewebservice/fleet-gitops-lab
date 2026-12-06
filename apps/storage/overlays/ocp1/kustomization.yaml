@@ -1,0 +1,21 @@
+# What is different on the OpenShift 5 cluster (managed cluster name: ocp1).
+# Its storage is LVM Storage. That is the whole difference: one storage class and one line of text.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      name: data
+    patch: |
+      - op: replace
+        path: /spec/storageClassName
+        value: lvms-vg1
+  - target:
+      kind: Deployment
+      name: notes
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "This cluster keeps this volume on LVM Storage. Storage class: lvms-vg1."

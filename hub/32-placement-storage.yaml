@@ -1,0 +1,24 @@
+# Which clusters receive the storage application: every cluster of the set gitops-fleet that
+# carries the label baseline=on. Never the hub, which gets its copy from the list generator.
+# Add the label and the cluster receives the application. Remove it and the application goes.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: fleet-storage
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - gitops-fleet
+  tolerations:
+    - key: cluster.open-cluster-management.io/unreachable
+      operator: Exists
+    - key: cluster.open-cluster-management.io/unavailable
+      operator: Exists
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels:
+            baseline: "on"
+          matchExpressions:
+            - key: local-cluster
+              operator: DoesNotExist

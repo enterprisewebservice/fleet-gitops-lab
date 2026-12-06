@@ -1,0 +1,58 @@
+# One ApplicationSet for the storage application, the same shape as fleet-hello:
+#   1. the clusters that the placement fleet-storage selects (label baseline=on) get it through
+#      the ManifestWork-based pull model. The template INSIDE clusterDecisionResource carries the
+#      pull label and annotations.
+#   2. the hub (local-cluster) gets an ordinary Application that the central instance syncs.
+# The path ends in the cluster's name, so each cluster takes its own overlay: its storage class.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-storage
+  namespace: openshift-gitops
+spec:
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: fleet-storage
+        requeueAfterSeconds: 10
+        template:
+          metadata:
+            labels:
+              apps.open-cluster-management.io/pull-to-ocm-managed-cluster: "true"
+            annotations:
+              apps.open-cluster-management.io/ocm-managed-cluster: '{{name}}'
+              apps.open-cluster-management.io/ocm-managed-cluster-app-namespace: openshift-gitops
+              argocd.argoproj.io/skip-reconcile: "true"
+          spec:
+            project: default
+            destination:
+              server: https://kubernetes.default.svc
+              namespace: fleet-storage
+    - list:
+        elements:
+          - name: local-cluster
+  template:
+    metadata:
+      name: '{{name}}-fleet-storage'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: 'apps/storage/overlays/{{name}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: fleet-storage
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        # The rights for a new namespace arrive a few seconds after the namespace itself.
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

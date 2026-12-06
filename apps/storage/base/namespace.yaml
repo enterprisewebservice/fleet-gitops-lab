@@ -1,0 +1,12 @@
+# The label hands this namespace to the OpenShift GitOps instance in openshift-gitops:
+# the operator then gives that instance's controller the rights to manage what is in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-storage
+  labels:
+    argocd.argoproj.io/managed-by: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    openshift.io/display-name: Fleet storage
+    openshift.io/description: One volume claim, bound on each cluster's own kind of storage. Placed by the cluster label baseline=on.

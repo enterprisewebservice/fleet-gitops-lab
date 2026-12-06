@@ -1,0 +1,14 @@
+# The same claim on every cluster. The storage class is the one line that differs,
+# and each cluster's overlay sets it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+  namespace: fleet-storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: set-by-the-overlay
