@@ -210,6 +210,46 @@ salamander (hub)                                  ▼
   from 2.17. Its setup switches off the application controller of the hub's Argo CD, which on
   salamander runs 51 applications.
 
+## Three pieces added on 6 December 2026
+
+**The storage application** (`apps/storage`, `hub/32-placement-storage.yaml`, `hub/41-appset-storage.yaml`).
+One volume claim and a small page in the project `fleet-storage`. The storage class is the one line
+that differs between clusters, and each cluster's overlay sets it. The hub always has its copy. A
+cluster of the set `gitops-fleet` receives the application when it carries the label `baseline=on`.
+
+- Hub copy: Synced and Healthy 9 s after the ApplicationSet was applied, claim Bound on
+  `ocs-storagecluster-ceph-rbd`.
+- `oc label managedcluster ocp1 baseline=on`: the application was on the hub after 2 s and the
+  project on ocp1 after 3 s.
+- The claim on ocp1 stayed Pending. The storage class `lvms-vg1` binds when a pod uses the claim,
+  and the pod could not be scheduled: ocp1's single node ran 250 pods of 250 allowed
+  ("Too many pods"). Not a fault of the lab. The label is off again.
+- `oc label managedcluster ocp1 baseline-`: application and project gone after 15 s.
+
+**The shop and the visitor** (`apps/shop`, `apps/visitor`, `hub/42-appset-shop.yaml`). Three small
+services in the project `fleet-shop` and one pod in another project that probes them. Hub only.
+Both Synced and Healthy 8 s after the ApplicationSet was applied.
+
+- Without rules: the shop's page shows both of its connections as ok, and the visitor's page
+  shows web, api and database as open.
+- The rules are five network policies, drafted from the shop's manifests and staged in
+  `pull-requests/rules/`. Merging their pull request: five policies in the project and all three
+  visitor lines blocked after 12 s, the shop's page still ok, the route still answers 200.
+- Taking them off again: visitor open after 11 s.
+- The router on salamander runs on the host network. The label `network.openshift.io/policy-group:
+  ingress` is on both `openshift-ingress` and `openshift-host-network`, so one selector covers it.
+- `roxctl netpol generate` and `roxctl netpol connectivity map` print a deprecation notice in
+  roxctl 5.0.1. The rules here were not made with them.
+
+**The pull request helper** (`pull-requests/prepare.sh`). `greeting` and `rules` open the two pull
+requests that are merged live, `greeting-reset` and `rules-reset` put main back, `status` shows
+where things stand. Merging the greeting: the hub's deployment held the new text after 10 s and the
+page showed it after 17 s. A local commit made before pulling a merge needs
+`git pull --rebase origin main` first.
+
+**Drift repair**, on the route of `fleet-hello` on the hub: deleted four times, back after 0, 0 and
+3 s in three runs and after more than 30 s in the first.
+
 ## Undo, newest first
 
 ```bash
@@ -218,6 +258,9 @@ salamander (hub)                                  ▼
 ./devhub/register.sh undo
 oc delete -f hub/50-app-agent-requests.yaml
 oc delete -f hub/31-placement-agents.yaml
+oc label managedcluster ocp1 baseline-
+oc delete -f hub/42-appset-shop.yaml
+oc delete -f hub/41-appset-storage.yaml -f hub/32-placement-storage.yaml
 oc delete -f hub/40-appset-hello.yaml
 oc delete -f hub/35-appset-sample.yaml
 oc delete -f hub/30-placement-apps.yaml
