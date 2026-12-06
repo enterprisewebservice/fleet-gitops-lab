@@ -89,8 +89,8 @@ case "${1:-}" in
     swap "$KUST" "  - route.yaml" "  - route.yaml
 $RULES_LINE"
     git add "$RULES_DST" "$KUST"
-    commit "Close the shop: network rules generated from its manifests"
-    open_pr shop-rules "Close the shop: network rules generated from its manifests" pull-requests/rules.md
+    commit "Close the shop: network rules drafted from its manifests"
+    open_pr shop-rules "Close the shop: network rules drafted from its manifests" pull-requests/rules.md
     ;;
   rules-reset)
     clean_main
