@@ -36,7 +36,7 @@ spec:
                     operator: DoesNotExist
       containers:
         - name: catalog
-          image: quay-quay-quay-test.apps.salamander.aimlworkbench.com/deanpeterson/fleet-catalog@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: quay-quay-quay-test.apps.salamander.aimlworkbench.com/deanpeterson/fleet-catalog@sha256:118f7c341c13baa033897cba62fc311e39f3582a78cf1a4b17cd61300e1729ab
           ports:
             - containerPort: 8080
           readinessProbe:
