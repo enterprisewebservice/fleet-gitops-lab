@@ -250,6 +250,42 @@ page showed it after 17 s. A local commit made before pulling a merge needs
 **Drift repair**, on the route of `fleet-hello` on the hub: deleted four times, back after 0, 0 and
 3 s in three runs and after more than 30 s in the first.
 
+## The catalog and the software factory, added on 6 December 2026
+
+`factory/catalog` is a small page with one pinned library, Jinja2. Two pipelines in `.tekton`
+start when a push to main changes that folder. They run in the project `default-tenant` on
+salamander, because `hub/50-pac-repository.yaml` registers this repository with Pipelines as Code
+there and the organisation's GitHub app delivers the events.
+
+- `catalog-build` is Konflux's docker-build pipeline: init, clone-repository,
+  prefetch-dependencies, build-container (which also writes the bill of materials),
+  build-image-index, apply-tags, push-dockerfile. Its checks are skipped, as in the lab's other
+  builds. Tekton Chains signs the image. The image goes to the lab's registry as
+  `deanpeterson/fleet-catalog:<commit>`.
+- `catalog-promote` waits for that image, verifies its signature with `factory/keys/chains.pub`
+  (cosign, no transparency log), and records the digest in `apps/catalog/base/deployment.yaml`
+  with a commit by `software-factory`. That commit changes only `apps/catalog`, so it starts no
+  further build.
+- `hub/43-appset-catalog.yaml` deploys `apps/catalog/base` on the hub. The page runs in the
+  project `agent-office`, because that project holds the pull secret for the lab's registry.
+  The application manages a Deployment, a Service and a Route there, and not the project.
+
+Measured:
+
+- First build and promotion: both runs started 3 s after the push and both were finished after
+  2 minutes 32 seconds.
+- The fix, `Jinja2==3.1.2` to `3.1.6` (five known vulnerabilities fewer, OSV, 6 Dec 2026): both
+  runs started 3 s after the merge, the promotion had verified and committed after 146 s, and the
+  page named 3.1.6 after 152 s.
+- Back to 3.1.2 with `pull-requests/prepare.sh fix-reset`: the page named 3.1.2 after 144 s.
+- The promotion finishes before the build run's last two tasks do: the image and its signature
+  exist as soon as build-container is done.
+- The image `quay.io/konflux-ci/appstudio-utils` carries cosign 2.4.1, skopeo, jq, git, oras and
+  curl, and a task there finds the registry credentials of the `pipeline` service account in
+  `$HOME/.docker/config.json`.
+- Nothing here checks a signature at admission. That needs a signature integration in Red Hat
+  Advanced Cluster Security, which was not set up when this was written.
+
 ## Undo, newest first
 
 ```bash
@@ -258,6 +294,8 @@ page showed it after 17 s. A local commit made before pulling a merge needs
 ./devhub/register.sh undo
 oc delete -f hub/50-app-agent-requests.yaml
 oc delete -f hub/31-placement-agents.yaml
+oc delete -f hub/43-appset-catalog.yaml
+oc delete -f hub/50-pac-repository.yaml
 oc label managedcluster ocp1 baseline-
 oc delete -f hub/42-appset-shop.yaml
 oc delete -f hub/41-appset-storage.yaml -f hub/32-placement-storage.yaml
