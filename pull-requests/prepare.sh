@@ -5,6 +5,8 @@
 #   pull-requests/prepare.sh greeting-reset   put the first greeting back on main
 #   pull-requests/prepare.sh rules            open the pull request that adds the shop's network rules
 #   pull-requests/prepare.sh rules-reset      take the rules off main again
+#   pull-requests/prepare.sh fix              open the pull request that raises the catalog's library to the fixed version
+#   pull-requests/prepare.sh fix-reset        put the older library back on main (the factory then rebuilds, about 4 minutes)
 #   pull-requests/prepare.sh status           the open pull requests, and what main holds now
 #
 # Needs git, python3 and the GitHub CLI (gh), signed in with an account that may push here.
@@ -20,6 +22,9 @@ RULES_SRC=pull-requests/rules/network-policies.yaml
 RULES_DST=apps/shop/base/network-policies.yaml
 KUST=apps/shop/base/kustomization.yaml
 RULES_LINE="  - network-policies.yaml"
+FIX_FILE=factory/catalog/requirements.txt
+OLD_LIB="Jinja2==3.1.2"
+NEW_LIB="Jinja2==3.1.6"
 
 die() { echo "$*" >&2; exit 1; }
 
@@ -106,15 +111,37 @@ $RULES_LINE" "  - route.yaml"
       echo "main holds no network rules for the shop already. Nothing to do."
     fi
     ;;
+  fix)
+    clean_main
+    grep -qxF "$OLD_LIB" "$FIX_FILE" || die "main does not hold the older library. Run: pull-requests/prepare.sh fix-reset"
+    git checkout -q -B fix-library
+    swap "$FIX_FILE" "$OLD_LIB" "$NEW_LIB"
+    git add "$FIX_FILE"
+    commit "Raise Jinja2 to 3.1.6, the fixed version"
+    open_pr fix-library "Raise Jinja2 to 3.1.6, the fixed version" pull-requests/fix.md
+    ;;
+  fix-reset)
+    clean_main
+    if grep -qxF "$NEW_LIB" "$FIX_FILE"; then
+      swap "$FIX_FILE" "$NEW_LIB" "$OLD_LIB"
+      git add "$FIX_FILE"
+      commit "Put the older Jinja2 back"
+      git push -q origin main
+      echo "main holds the older library again. The factory rebuilds now. Wait until the catalog page names 3.1.2 before you open the next pull request."
+    else
+      echo "main holds the older library already. Nothing to do."
+    fi
+    ;;
   status)
     git fetch -q origin main
     echo "Open pull requests:"
     gh pr list --repo "$REPO" --state open
     if git show origin/main:"$GREETING_FILE" | grep -qF "$NEW"; then echo "Greeting on main: the changed one"; else echo "Greeting on main: the first one"; fi
     if git cat-file -e origin/main:"$RULES_DST" 2>/dev/null; then echo "Shop rules on main: yes"; else echo "Shop rules on main: no"; fi
+    echo "Catalog library on main: $(git show origin/main:"$FIX_FILE" | head -1)"
     ;;
   *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

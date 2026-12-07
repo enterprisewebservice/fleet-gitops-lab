@@ -1,0 +1,10 @@
+# The catalog page. One library, pinned in requirements.txt, on Red Hat's minimal Python image.
+FROM registry.access.redhat.com/ubi9/python-312-minimal@sha256:d6a5232a1befc70acdb93ccdcc97202eeef53701bcbb90c5398f7006c68ca318
+WORKDIR /app
+COPY requirements.txt .
+RUN python3 -m pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+COPY templates/ templates/
+USER 1001
+EXPOSE 8080
+CMD ["python3", "/app/app.py"]

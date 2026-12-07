@@ -1,0 +1,163 @@
+# Promotes the catalog image that the same push builds. It waits for the image, checks the
+# signature that Tekton Chains put on it, and only then records the image's digest in git.
+# OpenShift GitOps rolls out what git says, so nothing unsigned is rolled out by this path.
+#
+# The commit it makes changes only apps/catalog, so it does not start another build.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: catalog-promote
+  namespace: default-tenant
+  annotations:
+    pipelinesascode.tekton.dev/on-cel-expression: 'event == "push" && target_branch == "main" && "factory/catalog/***".pathChanged()'
+    pipelinesascode.tekton.dev/max-keep-runs: "5"
+  labels:
+    appstudio.openshift.io/application: fleet-lab
+    appstudio.openshift.io/component: catalog
+spec:
+  timeouts:
+    pipeline: 40m
+  params:
+    - name: revision
+      value: '{{revision}}'
+    - name: repo-url
+      value: '{{repo_url}}'
+    - name: image
+      value: quay-quay-quay-test.apps.salamander.aimlworkbench.com/deanpeterson/fleet-catalog
+  taskRunTemplate:
+    podTemplate:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
+  workspaces:
+    - name: git-auth
+      secret:
+        secretName: '{{ git_auth_secret }}'
+  pipelineSpec:
+    params:
+      - name: revision
+      - name: repo-url
+      - name: image
+    workspaces:
+      - name: git-auth
+    tasks:
+      - name: wait-for-image
+        params:
+          - name: image
+            value: $(params.image)
+          - name: revision
+            value: $(params.revision)
+        taskSpec:
+          params:
+            - name: image
+            - name: revision
+          results:
+            - name: digest
+              description: The digest of the image built from this revision
+          steps:
+            - name: wait
+              image: quay.io/konflux-ci/appstudio-utils@sha256:890ba48466110899c6c67384449631fa03f2ac9ecd7de9ef01956fd928e5b9fc
+              script: |
+                #!/bin/bash
+                set -u
+                for i in $(seq 1 150); do
+                  d=$(skopeo inspect "docker://$(params.image):$(params.revision)" 2>/dev/null | jq -r '.Digest // empty')
+                  if [ -n "$d" ]; then
+                    echo "The image for this revision is in the registry: $d"
+                    printf '%s' "$d" > "$(results.digest.path)"
+                    exit 0
+                  fi
+                  sleep 10
+                done
+                echo "No image for this revision after 25 minutes."
+                exit 1
+      - name: verify-signature
+        runAfter:
+          - wait-for-image
+        params:
+          - name: image
+            value: $(params.image)
+          - name: revision
+            value: $(params.revision)
+          - name: digest
+            value: $(tasks.wait-for-image.results.digest)
+        taskSpec:
+          params:
+            - name: image
+            - name: revision
+            - name: digest
+          steps:
+            - name: verify
+              image: quay.io/konflux-ci/appstudio-utils@sha256:890ba48466110899c6c67384449631fa03f2ac9ecd7de9ef01956fd928e5b9fc
+              script: |
+                #!/bin/bash
+                set -u
+                # The factory's public key, from the repository at the revision that was built.
+                curl -sSf -o /tmp/chains.pub "https://raw.githubusercontent.com/enterprisewebservice/fleet-gitops-lab/$(params.revision)/factory/keys/chains.pub" || exit 1
+                for i in $(seq 1 60); do
+                  if cosign verify --key /tmp/chains.pub --insecure-ignore-tlog=true "$(params.image)@$(params.digest)" > /tmp/verified.json 2> /tmp/verify.err; then
+                    echo "Signature verified for $(params.image)@$(params.digest)"
+                    jq -r '.[0].critical.image["docker-manifest-digest"] | "Signed digest: " + .' /tmp/verified.json
+                    exit 0
+                  fi
+                  sleep 10
+                done
+                echo "No valid signature after 10 minutes."
+                cat /tmp/verify.err
+                exit 1
+      - name: record-in-git
+        runAfter:
+          - verify-signature
+        params:
+          - name: repo-url
+            value: $(params.repo-url)
+          - name: revision
+            value: $(params.revision)
+          - name: digest
+            value: $(tasks.wait-for-image.results.digest)
+        workspaces:
+          - name: git-auth
+            workspace: git-auth
+        taskSpec:
+          params:
+            - name: repo-url
+            - name: revision
+            - name: digest
+          workspaces:
+            - name: git-auth
+          steps:
+            - name: commit
+              image: quay.io/konflux-ci/appstudio-utils@sha256:890ba48466110899c6c67384449631fa03f2ac9ecd7de9ef01956fd928e5b9fc
+              script: |
+                #!/bin/bash
+                set -eu
+                export HOME=/tmp/home
+                mkdir -p "$HOME"
+                cp "$(workspaces.git-auth.path)/.gitconfig" "$HOME/.gitconfig"
+                cp "$(workspaces.git-auth.path)/.git-credentials" "$HOME/.git-credentials"
+                chmod 600 "$HOME/.git-credentials"
+                git config --global user.name "software-factory"
+                git config --global user.email "software-factory@users.noreply.github.com"
+                git clone -q --depth 10 --branch main "$(params.repo-url)" /tmp/repo
+                cd /tmp/repo
+                f=apps/catalog/base/deployment.yaml
+                sed -i -E "s#(/fleet-catalog)@sha256:[0-9a-f]{64}#\1@$(params.digest)#" "$f"
+                if git diff --quiet; then
+                  echo "git holds this image already."
+                  exit 0
+                fi
+                short=$(printf '%s' "$(params.digest)" | cut -c8-19)
+                rev=$(printf '%s' "$(params.revision)" | cut -c1-7)
+                git commit -q -am "Promote the catalog to image $short" -m "Built from commit $rev. Its signature was verified before this commit."
+                for i in 1 2 3; do
+                  if git push -q origin main; then echo "Recorded $(params.digest) in $f"; exit 0; fi
+                  git pull -q --rebase origin main
+                done
+                echo "Could not push."
+                exit 1

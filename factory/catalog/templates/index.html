@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">
+<title>The catalog</title><style>
+body{font-family:Helvetica,Arial,sans-serif;margin:48px;color:#151515} h1{font-size:40px;margin:0 0 6px}
+p.sub{color:#6a6e73;font-size:18px;margin:0 0 28px} div.row{font-size:26px;padding:12px 0;border-bottom:1px solid #d2d2d2}
+div.lib{font-size:30px;margin-top:34px} span.v{font-weight:bold} p.t{color:#6a6e73;margin-top:24px}
+</style></head><body><h1>The catalog</h1><p class="sub">Built, signed and recorded by the software factory.</p>
+{% for name, price in items %}<div class="row">{{ name }}: {{ price }}</div>
+{% endfor %}
+<div class="lib">This page is rendered with the library Jinja2, version <span class="v">{{ jinja }}</span>.</div>
+<p class="t">Checked at {{ now }} UTC. This page reloads every 5 seconds.</p></body></html>

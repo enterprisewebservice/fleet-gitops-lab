@@ -1,0 +1,29 @@
+# The catalog page, for the software factory demo. Hub only. One ordinary Application that the
+# central OpenShift GitOps syncs itself. It manages three objects in the project agent-office and
+# never the project itself.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet-catalog
+  namespace: openshift-gitops
+spec:
+  generators:
+    - list:
+        elements:
+          - name: local-cluster
+  template:
+    metadata:
+      name: '{{name}}-fleet-catalog'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/enterprisewebservice/fleet-gitops-lab.git
+        targetRevision: main
+        path: apps/catalog/base
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: agent-office
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

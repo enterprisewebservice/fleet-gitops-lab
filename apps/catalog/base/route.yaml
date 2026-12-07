@@ -1,0 +1,14 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: fleet-catalog
+  namespace: agent-office
+spec:
+  to:
+    kind: Service
+    name: fleet-catalog
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

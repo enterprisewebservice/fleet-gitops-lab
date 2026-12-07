@@ -1,0 +1,10 @@
+# Lets Pipelines as Code start the pipelines in this repository's .tekton folder. The GitHub app
+# of the organisation delivers the events. The runs appear in the project default-tenant, where
+# the lab's software factory builds.
+apiVersion: pipelinesascode.tekton.dev/v1alpha1
+kind: Repository
+metadata:
+  name: fleet-gitops-lab
+  namespace: default-tenant
+spec:
+  url: https://github.com/enterprisewebservice/fleet-gitops-lab

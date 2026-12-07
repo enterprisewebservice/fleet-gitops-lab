@@ -1,0 +1,59 @@
+# The catalog page, built by the software factory from factory/catalog.
+#
+# The image line is written by the pipeline catalog-promote, after it has verified the image's
+# signature. Nobody types a digest here.
+#
+# It runs in the project agent-office, where the lab's other factory-built services run, because
+# that project holds the pull secret for the lab's registry.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleet-catalog
+  namespace: agent-office
+  labels:
+    app: fleet-catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fleet-catalog
+  template:
+    metadata:
+      labels:
+        app: fleet-catalog
+    spec:
+      imagePullSecrets:
+        - name: quay-pull-secret
+      # Salamander's control-plane nodes accept ordinary pods. This one stays on worker nodes.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
+      containers:
+        - name: catalog
+          image: quay-quay-quay-test.apps.salamander.aimlworkbench.com/deanpeterson/fleet-catalog@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
