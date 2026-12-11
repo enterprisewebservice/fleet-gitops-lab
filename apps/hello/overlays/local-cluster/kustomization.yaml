@@ -12,7 +12,7 @@ patches:
     patch: |
       - op: replace
         path: /spec/template/spec/containers/0/env/0/value
-        value: "Hello from salamander, the hub. This greeting was changed by a pull request. Nobody logged in to the cluster."
+        value: "Hello from salamander, the hub. Delivered and synced by the central OpenShift GitOps on this cluster."
       - op: add
         path: /spec/template/spec/affinity
         value:
